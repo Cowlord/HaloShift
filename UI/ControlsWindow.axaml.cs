@@ -85,6 +85,11 @@ namespace HaloShift
             Close();
         }
 
+        private void DisplaySettingsButton_Click(object? sender, RoutedEventArgs e)
+        {
+            DisplaySettingsWindow.ShowOrActivate();
+        }
+
         private void InitializeComponent()
         {
             AvaloniaXamlLoader.Load(this);

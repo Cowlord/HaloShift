@@ -19,6 +19,7 @@ namespace HaloShift
         public event EventHandler? ShowControlsRequested;
         public event EventHandler? ToggleModeRequested;
         public event EventHandler? ShowKeyboardRequested;
+        public event EventHandler? ShowDisplaySettingsRequested;
         public event EventHandler? ExitRequested;
 
         public TrayIconManager()
@@ -44,6 +45,10 @@ namespace HaloShift
             var keyboardItem = new NativeMenuItem("Show Keyboard");
             keyboardItem.Click += (_, __) => ShowKeyboardRequested?.Invoke(this, EventArgs.Empty);
             menu.Items.Add(keyboardItem);
+
+            var displaySettingsItem = new NativeMenuItem("Display Settings...");
+            displaySettingsItem.Click += (_, __) => ShowDisplaySettingsRequested?.Invoke(this, EventArgs.Empty);
+            menu.Items.Add(displaySettingsItem);
 
             menu.Items.Add(new NativeMenuItemSeparator());
 

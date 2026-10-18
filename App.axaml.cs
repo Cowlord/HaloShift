@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using System;
+using System.Linq;
 
 namespace HaloShift
 {
@@ -17,6 +18,7 @@ namespace HaloShift
         private SensitivityOverlayWindow? _sensitivityOverlay;
         private VirtualKeyboardWindow? _virtualKeyboard;
         private MainWindow? _mainWindow;
+        private DisplayManager? _displayManager;
         private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
         private bool _wasConnected;
 
@@ -50,6 +52,8 @@ namespace HaloShift
             _trayIconManager.ToggleModeRequested += (_, __) => _modeManager?.SwitchMode(ModeChangeInitiator.UserMenu);
             _trayIconManager.ShowKeyboardRequested += (_, __) =>
                 PostToUi(() => _virtualKeyboard?.ShowKeyboard());
+            _trayIconManager.ShowDisplaySettingsRequested += (_, __) =>
+                PostToUi(() => DisplaySettingsWindow.ShowOrActivate());
             _trayIconManager.ExitRequested += (_, __) => _desktopLifetime?.Shutdown();
 
             _modeManager.ModeChanged += ModeManager_ModeChanged;
@@ -69,9 +73,16 @@ namespace HaloShift
                 _desktopLifetime.MainWindow = _mainWindow;
             _mainWindow.Show();
 
+            _displayManager = new DisplayManager();
+            _displayManager.CaptureCurrentTopology();
+
             _trayIconManager.AttachToApplication();
 
             _wasConnected = _controllerManager.IsConnected;
+
+            // If the controller is already connected at startup, apply the display profile.
+            if (_wasConnected)
+                ApplyControllerDisplayTopology();
             _pollTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(8)
@@ -105,6 +116,16 @@ namespace HaloShift
                         _modeManager?.SwitchMode(ModeChangeInitiator.UserMenu);
                     });
                 }
+
+                if (!_wasConnected && isConnected)
+                {
+                    ApplyControllerDisplayTopology();
+                }
+                else if (_wasConnected && !isConnected)
+                {
+                    _displayManager?.RestoreOriginalTopology();
+                }
+
                 _wasConnected = isConnected;
 
                 _modeManager.Update(currentState);
@@ -184,12 +205,29 @@ namespace HaloShift
             _modeManager?.ReleaseHeldMouseButtons();
             _trayIconManager?.Dispose();
             _controllerManager?.Dispose();
+            _displayManager?.EnsureOriginalTopologyOnExit();
+            _displayManager?.Dispose();
             // Note: VirtualKeyboardWindow and SensitivityOverlayWindow cannot close
             // because their Closing events are canceled. Just hide them.
             _virtualKeyboard?.HideKeyboard();
             _sensitivityOverlay?.HideOverlay();
             _mainWindow?.Close();
 
+        }
+
+        private void ApplyControllerDisplayTopology()
+        {
+            try
+            {
+                var settings = AppSettings.Load().MonitorSettings;
+                if (settings.Any())
+                    _displayManager?.ApplyControllerConnectedTopology(settings);
+            }
+            catch
+            {
+                // Display changes can fail for many reasons outside our control;
+                // never let this break the controller polling loop.
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -10,6 +11,7 @@ namespace HaloShift
 
         public float MouseSensitivity { get; set; } = 0.5f;
         public bool StartOnBoot { get; set; } = false;
+        public List<MonitorSetting> MonitorSettings { get; set; } = new();
 
         public static AppSettings Load()
         {

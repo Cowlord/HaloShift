@@ -1,0 +1,159 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HaloShift.DisplaySettingsWindow"
+        Title="HaloShift - Display Settings"
+        Width="520"
+        Height="420"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#FF0D0D0D"
+        SystemDecorations="None"
+        RequestedThemeVariant="Dark">
+  <Window.Resources>
+    <SolidColorBrush x:Key="BgPanel" Color="#FF1A1A1A" />
+    <SolidColorBrush x:Key="BorderPanel" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="AccentGreen" Color="#FF22AA22" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#FFBBBBBB" />
+    <SolidColorBrush x:Key="TextMuted" Color="#FF999999" />
+    <SolidColorBrush x:Key="TextFootnote" Color="#FF777777" />
+    <SolidColorBrush x:Key="TextError" Color="#FFFF6666" />
+
+    <ControlTheme x:Key="SectionPanel" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource BgPanel}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderPanel}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="CornerRadius" Value="4" />
+    </ControlTheme>
+  </Window.Resources>
+
+  <Border BorderBrush="{StaticResource AccentGreen}" BorderThickness="2" Background="#FF0D0D0D">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Border Grid.Row="0"
+              Background="#FF0D0D0D"
+              BorderBrush="{StaticResource AccentGreen}"
+              BorderThickness="0,0,0,2"
+              Padding="20,14"
+              PointerPressed="TitleBar_PointerPressed">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="HALOSHIFT"
+                       Foreground="{StaticResource AccentGreen}"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       LetterSpacing="1.5"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="Display Settings"
+                       Foreground="{StaticResource TextMuted}"
+                       FontSize="11"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Content="✕"
+                  Background="Transparent"
+                  Foreground="{StaticResource TextMuted}"
+                  BorderThickness="0"
+                  FontSize="18"
+                  Padding="12,0"
+                  Click="CloseButton_Click">
+            <Button.Styles>
+              <Style Selector="Button:pointerover">
+                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+              </Style>
+            </Button.Styles>
+          </Button>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1" Margin="20,16,20,16">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Text="Enabled while a controller is connected:"
+                       Foreground="{StaticResource TextSecondary}"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Unchecked monitors will be disabled. The primary monitor is always enabled by default."
+                       Foreground="{StaticResource TextFootnote}"
+                       FontSize="10"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <Border Grid.Row="1"
+                  Theme="{StaticResource SectionPanel}"
+                  Padding="0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="MonitorList"
+                          Spacing="2"
+                          Margin="12,10" />
+            </ScrollViewer>
+          </Border>
+
+          <TextBlock x:Name="ValidationText"
+                     Grid.Row="2"
+                     Text="At least one monitor must remain enabled."
+                     Foreground="{StaticResource TextError}"
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     IsVisible="False"
+                     Margin="0,10,0,0" />
+        </Grid>
+      </Grid>
+
+      <Border Grid.Row="2"
+              Background="#FF0D0D0D"
+              BorderBrush="{StaticResource AccentGreen}"
+              BorderThickness="0,2,0,0"
+              Padding="20,14">
+        <Grid ColumnDefinitions="*,Auto,*" VerticalAlignment="Center">
+          <TextBlock Grid.Column="0"
+                     Text="Changes apply on the next controller connection."
+                     Foreground="{StaticResource TextFootnote}"
+                     FontSize="10"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="12">
+            <Button Content="REFRESH"
+                    Width="120"
+                    Height="38"
+                    Background="Transparent"
+                    BorderBrush="{StaticResource BorderPanel}"
+                    BorderThickness="1"
+                    Foreground="{StaticResource TextSecondary}"
+                    FontWeight="SemiBold"
+                    FontSize="12"
+                    CornerRadius="3"
+                    Click="RefreshButton_Click">
+              <Button.Styles>
+                <Style Selector="Button:pointerover">
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentGreen}" />
+                  <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                </Style>
+              </Button.Styles>
+            </Button>
+
+            <Button Content="SAVE"
+                    Width="120"
+                    Height="38"
+                    Background="{StaticResource AccentGreen}"
+                    Foreground="#FF0D0D0D"
+                    FontWeight="Bold"
+                    FontSize="12"
+                    CornerRadius="3"
+                    Click="SaveButton_Click">
+              <Button.Styles>
+                <Style Selector="Button:pointerover">
+                  <Setter Property="Background" Value="#FF2ACC2A" />
+                </Style>
+              </Button.Styles>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

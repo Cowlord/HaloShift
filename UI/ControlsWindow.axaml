@@ -335,23 +335,45 @@
             </StackPanel>
           </StackPanel>
 
-          <Button Grid.Column="1"
-                  Content="CLOSE"
-                  HorizontalAlignment="Center"
-                  Width="140"
-                  Height="42"
-                  Background="{StaticResource AccentGreen}"
-                  Foreground="#FF0D0D0D"
-                  FontWeight="Bold"
-                  FontSize="13"
-                  CornerRadius="3"
-                  Click="CloseButton_Click">
-            <Button.Styles>
-              <Style Selector="Button:pointerover">
-                <Setter Property="Background" Value="#FF2ACC2A" />
-              </Style>
-            </Button.Styles>
-          </Button>
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      HorizontalAlignment="Center"
+                      Spacing="12">
+            <Button Content="DISPLAY SETTINGS"
+                    Width="150"
+                    Height="42"
+                    Background="Transparent"
+                    BorderBrush="{StaticResource BorderPanel}"
+                    BorderThickness="1"
+                    Foreground="{StaticResource TextSecondary}"
+                    FontWeight="SemiBold"
+                    FontSize="12"
+                    CornerRadius="3"
+                    Click="DisplaySettingsButton_Click">
+              <Button.Styles>
+                <Style Selector="Button:pointerover">
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentGreen}" />
+                  <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                </Style>
+              </Button.Styles>
+            </Button>
+
+            <Button Content="CLOSE"
+                    Width="140"
+                    Height="42"
+                    Background="{StaticResource AccentGreen}"
+                    Foreground="#FF0D0D0D"
+                    FontWeight="Bold"
+                    FontSize="13"
+                    CornerRadius="3"
+                    Click="CloseButton_Click">
+              <Button.Styles>
+                <Style Selector="Button:pointerover">
+                  <Setter Property="Background" Value="#FF2ACC2A" />
+                </Style>
+              </Button.Styles>
+            </Button>
+          </StackPanel>
         </Grid>
       </Border>
     </Grid>
