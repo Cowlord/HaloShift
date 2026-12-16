@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace HaloShift
@@ -47,10 +48,34 @@ namespace HaloShift
             public IntPtr dwExtraInfo;
         }
 
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int nIndex);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int X;
+            public int Y;
+        }
+
+        private const int SM_XVIRTUALSCREEN = 76;
+        private const int SM_YVIRTUALSCREEN = 77;
+        private const int SM_CXVIRTUALSCREEN = 78;
+        private const int SM_CYVIRTUALSCREEN = 79;
+
         private const uint INPUT_MOUSE = 0;
         private const uint INPUT_KEYBOARD = 1;
 
         private const uint MOUSEEVENTF_MOVE = 0x0001;
+        private const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
+        private const uint MOUSEEVENTF_VIRTUALDESK = 0x4000;
+
+        // Sideways hop injected before every click so Remote Play registers a
+        // real position change (see DispatchButton). Tune up if clicks stall.
+        private const int WigglePixels = 1;
         private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
@@ -71,171 +96,171 @@ namespace HaloShift
             SendInput((uint)inputs.Length, inputs, InputSize);
         }
 
+        /// <summary>
+        /// Builds an absolute-position MOVE input for the given virtual-desktop
+        /// pixel coordinates, normalized to 0..65535 (per SendInput docs).
+        /// </summary>
+        private static INPUT AbsoluteMoveInput(int pixelX, int pixelY)
+        {
+            int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+            int absX = (int)(((long)(pixelX - vx) * 65535) / (vw - 1));
+            int absY = (int)(((long)(pixelY - vy) * 65535) / (vh - 1));
+
+            return new INPUT
+            {
+                Type = INPUT_MOUSE,
+                U = new InputUnion
+                {
+                    mi = new MOUSEINPUT
+                    {
+                        dx = absX,
+                        dy = absY,
+                        mouseData = 0,
+                        dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            };
+        }
+
+        /// <summary>
+        /// Builds a button input that also carries the current cursor position as
+        /// absolute coordinates. Apps reading position from the raw-input stream
+        /// (Steam Big Picture, Remote Play) associate a click with the position
+        /// in the event itself, so a bare button event can land at a stale
+        /// position. The coordinates are normalized to the virtual desktop.
+        /// </summary>
+        private static INPUT ButtonInput(uint flags, uint mouseData = 0)
+        {
+            int absX = 0;
+            int absY = 0;
+
+            if (GetCursorPos(out POINT pos))
+            {
+                int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+                int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+                int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+                int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+                absX = (int)(((long)(pos.X - vx) * 65535) / (vw - 1));
+                absY = (int)(((long)(pos.Y - vy) * 65535) / (vh - 1));
+            }
+
+            return new INPUT
+            {
+                Type = INPUT_MOUSE,
+                U = new InputUnion
+                {
+                    mi = new MOUSEINPUT
+                    {
+                        dx = absX,
+                        dy = absY,
+                        mouseData = mouseData,
+                        dwFlags = flags | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            };
+        }
+
+        /// <summary>
+        /// Dispatches a button action in the same SendInput batch as a 1px
+        /// "wiggle" (move out, move back) ending at the current position.
+        /// Downstream consumers (Steam Remote Play / Big Picture) sync their
+        /// cursor position from real move events and dedupe no-op moves, so a
+        /// bare move to the current position can leave the click resolving to
+        /// a stale spot; the tiny forced displacement makes the position stick.
+        /// </summary>
+        private static void DispatchButton(params uint[] flagSequence)
+        {
+            if (!GetCursorPos(out POINT pos))
+                return;
+
+            int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+            int wiggleX = pos.X + (pos.X < vx + vw - WigglePixels ? WigglePixels : -WigglePixels);
+
+            var inputs = new List<INPUT>(flagSequence.Length + 3)
+            {
+                AbsoluteMoveInput(wiggleX, pos.Y),
+                AbsoluteMoveInput(pos.X, pos.Y),
+                AbsoluteMoveInput(pos.X, pos.Y)
+            };
+            foreach (var flags in flagSequence)
+                inputs.Add(ButtonInput(flags));
+
+            DispatchInputs(inputs.ToArray());
+        }
+
+        public static bool TryGetCursorPos(out int x, out int y)
+        {
+            if (GetCursorPos(out POINT pos))
+            {
+                x = pos.X;
+                y = pos.Y;
+                return true;
+            }
+            x = 0;
+            y = 0;
+            return false;
+        }
+
+        /// <summary>Moves the cursor to an absolute virtual-desktop pixel position.</summary>
+        public static void MoveMouseToAbsolute(int pixelX, int pixelY)
+        {
+            DispatchInputs(new[] { AbsoluteMoveInput(pixelX, pixelY) });
+        }
+
+        /// <summary>
+        /// Moves the cursor by a relative delta, but injects the result as an
+        /// absolute position. Steam Remote Play only tracks absolute cursor
+        /// moves, so relative-only events leave the streamed cursor frozen.
+        /// </summary>
         public static void MoveMouse(int deltaX, int deltaY)
         {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = deltaX,
-                        dy = deltaY,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_MOVE,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
+            if (!GetCursorPos(out POINT pos))
+                return;
 
-            DispatchInputs(new[] { input });
+            int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+            int newX = Math.Clamp(pos.X + deltaX, vx, vx + vw - 1);
+            int newY = Math.Clamp(pos.Y + deltaY, vy, vy + vh - 1);
+
+            DispatchInputs(new[] { AbsoluteMoveInput(newX, newY) });
         }
 
-        public static void LeftMouseButtonDown()
-        {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_LEFTDOWN,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-            DispatchInputs(new[] { input });
-        }
+        public static void LeftMouseButtonDown() => DispatchButton(MOUSEEVENTF_LEFTDOWN);
 
-        public static void LeftMouseButtonUp()
-        {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_LEFTUP,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-            DispatchInputs(new[] { input });
-        }
+        public static void LeftMouseButtonUp() => DispatchButton(MOUSEEVENTF_LEFTUP);
 
-        public static void RightMouseButtonDown()
-        {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_RIGHTDOWN,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-            DispatchInputs(new[] { input });
-        }
+        public static void RightMouseButtonDown() => DispatchButton(MOUSEEVENTF_RIGHTDOWN);
 
-        public static void RightMouseButtonUp()
-        {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_RIGHTUP,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-            DispatchInputs(new[] { input });
-        }
+        public static void RightMouseButtonUp() => DispatchButton(MOUSEEVENTF_RIGHTUP);
 
-        public static void MiddleClick()
-        {
-            var downInput = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_MIDDLEDOWN,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-
-            var upInput = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = 0,
-                        dwFlags = MOUSEEVENTF_MIDDLEUP,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
-
-            DispatchInputs(new[] { downInput, upInput });
-        }
+        public static void MiddleClick() => DispatchButton(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP);
 
         public static void MouseWheel(int delta)
         {
-            var input = new INPUT
-            {
-                Type = INPUT_MOUSE,
-                U = new InputUnion
-                {
-                    mi = new MOUSEINPUT
-                    {
-                        dx = 0,
-                        dy = 0,
-                        mouseData = (uint)delta,
-                        dwFlags = MOUSEEVENTF_WHEEL,
-                        time = 0,
-                        dwExtraInfo = IntPtr.Zero
-                    }
-                }
-            };
+            if (!GetCursorPos(out POINT pos))
+                return;
 
-            DispatchInputs(new[] { input });
+            DispatchInputs(new[]
+            {
+                AbsoluteMoveInput(pos.X, pos.Y),
+                ButtonInput(MOUSEEVENTF_WHEEL, (uint)delta)
+            });
         }
 
         public static void SendKey(byte keyCode, bool keyDown)

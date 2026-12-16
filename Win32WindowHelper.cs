@@ -17,6 +17,7 @@ namespace HaloShift
         private const uint SwpFramechanged = 0x0020;
         private const uint SwpShowwindow = 0x0040;
         private const int WsExNoactivate = 0x08000000;
+        private const int WsExTransparent = 0x00000020;
         private static readonly IntPtr HwndTopmost = new IntPtr(-1);
 
         public static void ExcludeFromTaskSwitcher(this Window window)
@@ -66,6 +67,35 @@ namespace HaloShift
             var exStyle = (int)GetWindowLong(hwnd, GwlExstyle);
             exStyle &= ~WsExAppwindow;
             exStyle |= WsExToolwindow | WsExNoactivate;
+            SetWindowLong(hwnd, GwlExstyle, (IntPtr)exStyle);
+
+            SetWindowPos(
+                hwnd,
+                HwndTopmost,
+                0,
+                0,
+                0,
+                0,
+                SwpNomove | SwpNosize | SwpNoactivate | SwpFramechanged | SwpShowwindow);
+        }
+
+        /// <summary>
+        /// Makes the window click-through (WS_EX_TRANSPARENT) and no-activate so it
+        /// can render on top of everything without ever taking input or focus.
+        /// Requires a layered window (transparent background) to take effect.
+        /// </summary>
+        public static void SetClickThroughNoActivate(this Window window)
+        {
+            if (window.TryGetPlatformHandle() is not { } platformHandle)
+                return;
+
+            var hwnd = platformHandle.Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+
+            var exStyle = (int)GetWindowLong(hwnd, GwlExstyle);
+            exStyle &= ~WsExAppwindow;
+            exStyle |= WsExToolwindow | WsExNoactivate | WsExTransparent;
             SetWindowLong(hwnd, GwlExstyle, (IntPtr)exStyle);
 
             SetWindowPos(

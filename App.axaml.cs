@@ -16,6 +16,7 @@ namespace HaloShift
         private ModeManager? _modeManager;
         private TrayIconManager? _trayIconManager;
         private SensitivityOverlayWindow? _sensitivityOverlay;
+        private CursorOverlayWindow? _cursorOverlay;
         private VirtualKeyboardWindow? _virtualKeyboard;
         private MainWindow? _mainWindow;
         private DisplayManager? _displayManager;
@@ -62,6 +63,7 @@ namespace HaloShift
             _modeManager.ShowControlsRequested += ModeManager_ShowControlsRequested;
 
             _sensitivityOverlay = new SensitivityOverlayWindow();
+            _cursorOverlay = new CursorOverlayWindow();
 
             _virtualKeyboard = new VirtualKeyboardWindow();
             _virtualKeyboard.KeyboardClosed += (_, __) =>
@@ -170,6 +172,7 @@ namespace HaloShift
                 {
                     _trayIconManager?.UpdateTooltip("HaloShift - Mouse Mode");
                     _sensitivityOverlay?.HideOverlay();
+                    _cursorOverlay?.ShowCursor();
                     _mainWindow?.ShowMouseModeStatus();
                     Win32Sound.PlayWavFile("sound_activate.wav");
                 }
@@ -177,6 +180,7 @@ namespace HaloShift
                 {
                     _trayIconManager?.UpdateTooltip("HaloShift - Controller Mode");
                     _virtualKeyboard?.DismissRestoringPreviousFocus();
+                    _cursorOverlay?.HideCursor();
                     _mainWindow?.HideMouseModeStatus();
                     Win32Sound.PlayWavFile("sound_deactivate.wav");
                 }
@@ -211,6 +215,7 @@ namespace HaloShift
             // because their Closing events are canceled. Just hide them.
             _virtualKeyboard?.HideKeyboard();
             _sensitivityOverlay?.HideOverlay();
+            _cursorOverlay?.HideCursor();
             _mainWindow?.Close();
 
         }

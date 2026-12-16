@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HaloShift.CursorOverlayWindow"
+        Width="24"
+        Height="24"
+        CanResize="False"
+        SystemDecorations="None"
+        Topmost="True"
+        ShowInTaskbar="False"
+        IsVisible="False"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+  <Path Fill="White"
+        Stroke="Black"
+        StrokeThickness="1"
+        StrokeJoin="Round"
+        Data="M 1,0.5 L 1,17.5 L 5.4,13.6 L 8.2,20.5 L 11,19.4 L 8.3,12.6 L 14.5,12.4 Z" />
+</Window>

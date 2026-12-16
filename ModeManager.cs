@@ -35,7 +35,7 @@ namespace HaloShift
 
         private DateTime _viewHeldSince = DateTime.MinValue;
         private bool _toggleFiredThisHold = false;
-        private const double TOGGLE_HOLD_MS = 700;
+        private const double TOGGLE_HOLD_MS = 2000;
         private bool _f11ButtonWasPressed = false;
         private bool _xButtonWasPressed = false;
         private bool _altF4ComboWasPressed = false;
@@ -390,8 +390,56 @@ namespace HaloShift
 
             if (deltaX != 0 || deltaY != 0)
             {
+                _wiggleActive = false;
                 InputSimulator.MoveMouse(deltaX, deltaY);
             }
+            else
+            {
+                IdleWiggle();
+            }
+        }
+
+        // While the stick is idle, orbit the cursor a few pixels around its
+        // resting point. Steam Remote Play derives the streamed cursor/click
+        // position from real move events and goes stale when the cursor is
+        // still, which makes stationary clicks land nowhere. The continuous
+        // orbit keeps the downstream position synced to where the cursor
+        // actually is. Skipped while a mouse button is held so drags stay put.
+        private bool _wiggleActive;
+        private double _wiggleAngle;
+        private int _wiggleBaseX;
+        private int _wiggleBaseY;
+        private const double WIGGLE_STEP_DEG = 4.0;
+        private const int WIGGLE_RADIUS = 2;
+
+        private void IdleWiggle()
+        {
+            if (_prevWantLeftMouseDown || _prevWantRightMouseDown)
+            {
+                _wiggleActive = false;
+                return;
+            }
+
+            if (!InputSimulator.TryGetCursorPos(out int curX, out int curY))
+                return;
+
+            if (!_wiggleActive)
+            {
+                // Anchor the orbit wherever the cursor actually came to rest,
+                // not where we last injected a move.
+                _wiggleActive = true;
+                _wiggleBaseX = curX;
+                _wiggleBaseY = curY;
+                _wiggleAngle = 0;
+                return;
+            }
+
+            _wiggleAngle = (_wiggleAngle + WIGGLE_STEP_DEG) % 360;
+            double rad = _wiggleAngle * Math.PI / 180.0;
+            int targetX = _wiggleBaseX + (int)Math.Round(WIGGLE_RADIUS * Math.Cos(rad));
+            int targetY = _wiggleBaseY + (int)Math.Round(WIGGLE_RADIUS * Math.Sin(rad));
+
+            InputSimulator.MoveMouseToAbsolute(targetX, targetY);
         }
 
         private void HandleRightStickScroll(Gamepad gamepad)
